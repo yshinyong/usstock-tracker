@@ -1,0 +1,56 @@
+# US stock tracker configuration.
+#
+# `cik` is the SEC Central Index Key used to pull official filings from
+# EDGAR. It is optional: when omitted the CIK is resolved at runtime from
+# SEC's own ticker->CIK map. Pinning it here avoids one network round trip
+# and keeps the run working if that map is unreachable.
+stocks:
+  - ticker: "AAPL"
+    label: "AAPL"
+    name: "Apple Inc."
+    cik: "0000320193"
+    aliases: ["Apple", "Apple Inc"]
+    exchange: "NASDAQ"
+    # First-party newsroom feed. Items from it skip the relevance filter
+    # because everything a company publishes about itself is on-topic.
+    press_rss: "https://www.apple.com/newsroom/rss-feed.rss"
+
+  - ticker: "BABA"
+    label: "BABA"
+    name: "Alibaba Group Holding Limited"
+    cik: "0001577552"
+    aliases: ["Alibaba", "Alibaba Group", "Alibaba Group Holding"]
+    exchange: "NYSE"
+    # Alibaba publishes IR material as SEC 6-K filings rather than a stable
+    # public RSS feed, so EDGAR covers it and press_rss stays empty.
+    press_rss: ""
+
+# Benchmark index rendered in its own section with a YTD chart.
+index:
+  ticker: "^GSPC"
+  label: "S&P 500"
+  news_queries:
+    - "S&P 500 index"
+    - "US stock market close"
+    - "Wall Street stocks"
+
+# Publisher feeds scanned for company mentions. Add or remove entries here
+# without touching code; an unreachable feed is skipped, not fatal.
+news_feeds:
+  - name: "CNBC Top News"
+    url: "https://www.cnbc.com/id/100003114/device/rss/rss.html"
+  - name: "CNBC Earnings"
+    url: "https://www.cnbc.com/id/15839135/device/rss/rss.html"
+  - name: "MarketWatch Top Stories"
+    url: "https://feeds.content.dowjones.io/public/rss/mw_topstories"
+
+email:
+  subject: "Daily US Stock Summary — {date}"
+
+settings:
+  max_news_per_stock: 6
+  max_news_age_days: 60
+  max_filing_age_days: 30
+  max_rating_changes: 6
+  timezone: "America/New_York"
+  currency: "USD"
