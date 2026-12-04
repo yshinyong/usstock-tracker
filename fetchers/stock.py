@@ -80,6 +80,7 @@ def fetch_stock_data(stock: dict, settings: dict, feeds: list, tz) -> dict:
             max_age_days=settings.get("max_news_age_days", 60),
             feeds=feeds,
             press_rss=stock.get("press_rss", ""),
+            match_case=bool(stock.get("match_case", False)),
         )
 
         cik = str(stock.get("cik") or "") or resolve_cik(ticker)

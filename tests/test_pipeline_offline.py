@@ -33,6 +33,7 @@ def _fake_history(days=120, start=180.0):
 _HEADLINES = {
     "AAPL": "Apple beats quarterly revenue estimates",
     "BABA": "Alibaba Group lifts cloud revenue outlook",
+    "GRAB": "Grab posts record quarterly revenue on delivery growth",
 }
 
 
@@ -104,9 +105,9 @@ class PipelineTest(unittest.TestCase):
             p.start()
             self.addCleanup(p.stop)
 
-    def test_params_yaml_declares_both_counters(self):
+    def test_params_yaml_declares_all_counters(self):
         tickers = [s["ticker"] for s in self.config["stocks"]]
-        self.assertEqual(tickers, ["AAPL", "BABA"])
+        self.assertEqual(tickers, ["AAPL", "BABA", "GRAB"])
         for stock in self.config["stocks"]:
             self.assertTrue(stock["cik"].isdigit() and len(stock["cik"]) == 10, stock["ticker"])
 
@@ -137,7 +138,7 @@ class PipelineTest(unittest.TestCase):
             filing_days=settings["max_filing_age_days"],
         )
         for fragment in ["AAPL", "BABA", "USD 205.00", "$3.20T", "Morgan Stanley", "8-K",
-                         _HEADLINES["AAPL"], _HEADLINES["BABA"], "S&P 500"]:
+                         _HEADLINES["AAPL"], _HEADLINES["BABA"], "GRAB", _HEADLINES["GRAB"], "S&P 500"]:
             self.assertIn(fragment, html, fragment)
         self.assertTrue(png.startswith(b"\x89PNG"))
 

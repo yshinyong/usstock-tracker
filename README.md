@@ -2,8 +2,9 @@
 
 Daily US stock summary, emailed to you after the closing bell.
 
-Tracks **AAPL** (Apple Inc., NASDAQ) and **BABA** (Alibaba Group Holding Limited,
-NYSE), plus the **S&P 500** as a benchmark.
+Tracks **AAPL** (Apple Inc., NASDAQ), **BABA** (Alibaba Group Holding Limited,
+NYSE) and **GRAB** (Grab Holdings Limited, NASDAQ), plus the **S&P 500** as a
+benchmark.
 
 Sibling of [`mystock-tracker`](https://github.com/yshinyong/mystock-tracker), which
 covers Bursa Malaysia. Same layout and email design; the data sources are entirely
@@ -138,6 +139,8 @@ Everything tunable is in `params.yaml` — no code changes needed to:
   and, ideally, the 10-digit SEC `cik` (find it in
   [EDGAR company search](https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany)).
   Leave `cik` out and it is resolved from SEC's ticker map at runtime.
+  If the company's name is also an ordinary word (like Grab), set
+  `match_case: true` so only the capitalised spelling counts as a mention.
 - **Change the benchmark**: edit `index` (e.g. `^IXIC` for the Nasdaq Composite,
   `^DJI` for the Dow).
 - **Add or drop a news feed**: edit `news_feeds`.
@@ -152,7 +155,7 @@ Everything tunable is in `params.yaml` — no code changes needed to:
 .venv/bin/python3 -m unittest discover -s tests -v
 ```
 
-28 tests, no network access required — every source is replaced with a recorded
+33 tests, no network access required — every source is replaced with a recorded
 fixture. They cover news relevance filtering, both of Yahoo's article shapes, SEC
 filing parsing and URL construction, analyst data parsing, HTML rendering, and a
 full pipeline run. One test asserts that a complete, sendable email is still

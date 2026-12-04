@@ -7,6 +7,7 @@ Every source here is a feed or a JSON endpoint, never a scraped page:
   * Publisher RSS feeds   - listed in params.yaml, so they can be changed
                             without touching code
 """
+import re
 from datetime import datetime, timedelta, timezone
 from urllib.parse import quote
 
@@ -53,6 +54,15 @@ _FILLER_PHRASES = (
     "should you buy",
     "is it too late to buy",
     "vs.",
+    # Quote and chart pages indexed as news.
+    "stock price, news, quote",
+    "interactive stock chart",
+)
+
+# Imperative "Grab this stock..." — the verb, not the company. Only checked
+# for stocks with match_case set, i.e. names that are also ordinary words.
+_IMPERATIVE_FOLLOWERS = re.compile(
+    r"\s+(this|these|that|those|a|an|the|some|your|my|them|it)\b", re.IGNORECASE
 )
 
 _ANALYST_KEYWORDS = (
@@ -65,14 +75,32 @@ _ANALYST_KEYWORDS = (
 _EXCLUDED_SOURCES = {"ad hoc news", "simply wall st.", "insider monkey"}
 
 
-def _is_about_stock(title: str, label: str, name: str, aliases: list) -> bool:
+def _mentions(text: str, label: str, name: str, aliases: list,
+              match_case: bool = False) -> bool:
+    """True when text names the company as a whole word.
+
+    Whole-word matching stops "grab" matching "grabbing". match_case is for
+    companies whose name is also an ordinary word (Grab): then only the
+    capitalised spelling counts, so "investors grab bargains" is ignored.
+    """
+    names = [n for n in ([label, name] + list(aliases or [])) if n]
+    flags = 0 if match_case else re.IGNORECASE
+    for n in names:
+        for m in re.finditer(r"\b" + re.escape(n) + r"\b", text, flags):
+            if match_case and m.start() == 0 and _IMPERATIVE_FOLLOWERS.match(text, m.end()):
+                continue
+            return True
+    return False
+
+
+def _is_about_stock(title: str, label: str, name: str, aliases: list,
+                    match_case: bool = False) -> bool:
     """True when the headline is genuinely about this company."""
     if not title:
         return False
     title_lower = title.lower()
 
-    names = [n.lower() for n in ([label, name] + list(aliases or [])) if n]
-    if not any(n in title_lower for n in names):
+    if not _mentions(title, label, name, aliases, match_case):
         return False
 
     if any(p in title_lower for p in _MARKET_ROUNDUP_PHRASES):
@@ -185,19 +213,19 @@ def _fetch_yfinance_news(tk) -> list:
         return []
 
 
-def _fetch_rss_filtered(url: str, source_name: str, label: str, name: str, aliases: list) -> list:
+def _fetch_rss_filtered(url: str, source_name: str, label: str, name: str, aliases: list,
+                        match_case: bool = False) -> list:
     try:
         feed = feedparser.parse(url)
     except Exception:
         return []
-    names = [n.lower() for n in ([label, name] + list(aliases or [])) if n]
     news = []
     for entry in feed.entries:
         title = entry.get("title", "")
         if not title:
             continue
-        blob = (title + " " + entry.get("summary", "")).lower()
-        if not any(n in blob for n in names):
+        blob = title + " " + entry.get("summary", "")
+        if not _mentions(blob, label, name, aliases, match_case):
             continue
         src = (entry.get("source") or {}).get("title", source_name)
         news.append(_make_news_item(title, entry.get("link", "#"), src, _parse_rss_datetime(entry)))
@@ -219,10 +247,20 @@ def _fetch_press_releases(url: str, source_name: str) -> list:
     ]
 
 
+def _title_key(item: dict) -> str:
+    """Normalised title, minus Google News' trailing " - Publisher" suffix,
+    so one story syndicated to several regional editions is kept once."""
+    title = item["title"]
+    source = item.get("source", "")
+    if source and title.endswith(" - " + source):
+        title = title[: -len(" - " + source)]
+    return " ".join(title.lower().split())
+
+
 def _deduplicate(news: list) -> list:
     seen, result = set(), []
     for item in news:
-        key = " ".join(item["title"].lower().split())
+        key = _title_key(item)
         if key not in seen:
             seen.add(key)
             result.append(item)
@@ -235,19 +273,20 @@ def _is_analyst_story(title: str) -> bool:
 
 
 def fetch_all_news(tk, label: str, name: str, aliases: list, max_news: int,
-                   max_age_days: int, feeds: list = None, press_rss: str = "") -> tuple:
+                   max_age_days: int, feeds: list = None, press_rss: str = "",
+                   match_case: bool = False) -> tuple:
     """Return (news_items, analyst_story_items)."""
     collected = []
     collected.extend(_fetch_yfinance_news(tk))
     collected.extend(_fetch_google_news(label, name, aliases))
     for feed in (feeds or []):
         collected.extend(_fetch_rss_filtered(
-            feed.get("url", ""), feed.get("name", "RSS"), label, name, aliases,
+            feed.get("url", ""), feed.get("name", "RSS"), label, name, aliases, match_case,
         ))
 
     filtered = [
         n for n in collected
-        if _is_about_stock(n["title"], label, name, aliases)
+        if _is_about_stock(n["title"], label, name, aliases, match_case)
         and _is_recent(n["_dt"], max_age_days)
         and n.get("source", "").lower() not in _EXCLUDED_SOURCES
     ]

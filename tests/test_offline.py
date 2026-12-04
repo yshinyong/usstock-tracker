@@ -56,6 +56,49 @@ class RelevanceFilterTest(unittest.TestCase):
     def test_drops_options_filler(self):
         self.assertFalse(self._keep("Apple implied volatility ahead of earnings", self.AAPL))
 
+    GRAB = dict(label="GRAB", name="Grab Holdings Limited",
+                aliases=["Grab Holdings", "Grab"])
+
+    def _keep_grab(self, title):
+        g = self.GRAB
+        return news._is_about_stock(title, g["label"], g["name"], g["aliases"], match_case=True)
+
+    def test_keeps_grab_headlines(self):
+        for title in [
+            "Grab posts quarterly profit as ride-hailing demand grows",
+            "Grab Holdings beats revenue estimates",
+            "GRAB shares rise after guidance raise",
+            "Grab's fintech arm expands lending",
+        ]:
+            self.assertTrue(self._keep_grab(title), title)
+
+    def test_drops_ordinary_word_grab(self):
+        for title in [
+            "Investors grab bargains as tech sells off",
+            "Bulls grabbing gains in late trade",
+            "Grabbing a slice of the AI boom",
+            "Grab This Cheap Energy Stock Even Lower Than Director Did",
+            "Grab These 3 Dividend Payers Before the Fed Meets",
+        ]:
+            self.assertFalse(self._keep_grab(title), title)
+
+    def test_drops_quote_pages(self):
+        self.assertFalse(self._keep_grab(
+            "Grab Holdings Limited (GRAB) stock price, news, quote and history"))
+
+    def test_dedup_ignores_publisher_suffix(self):
+        items = [
+            dict(title="Why Is Grab Down? - Yahoo Finance", source="Yahoo Finance"),
+            dict(title="Why Is Grab Down? - Yahoo Finance Singapore",
+                 source="Yahoo Finance Singapore"),
+            dict(title="Why Is Grab Down? Analysts weigh in", source="Reuters"),
+        ]
+        self.assertEqual(len(news._deduplicate(items)), 2)
+
+    def test_whole_word_match_for_existing_stocks(self):
+        self.assertTrue(self._keep("Apple's services revenue hits record", self.AAPL))
+        self.assertFalse(self._keep("Pineapple prices surge on supply shortage", self.AAPL))
+
 
 class YahooNewsShapeTest(unittest.TestCase):
     def test_parses_legacy_flat_article(self):

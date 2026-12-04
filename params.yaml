@@ -25,6 +25,20 @@ stocks:
     # public RSS feed, so EDGAR covers it and press_rss stays empty.
     press_rss: ""
 
+  - ticker: "GRAB"
+    label: "GRAB"
+    name: "Grab Holdings Limited"
+    cik: "0001855612"
+    # "Grab Holdings" first: the first two aliases become Google News
+    # queries, and a bare "Grab" query returns noise.
+    aliases: ["Grab Holdings", "Grab"]
+    exchange: "NASDAQ"
+    # "grab" is an ordinary word, so headlines must spell it "Grab"/"GRAB".
+    match_case: true
+    # Like Alibaba, Grab is a foreign private issuer: results and
+    # announcements arrive as SEC 6-K filings, so EDGAR covers them.
+    press_rss: ""
+
 # Benchmark index rendered in its own section with a YTD chart.
 index:
   ticker: "^GSPC"
